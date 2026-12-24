@@ -83,6 +83,11 @@ button.wrong,button.wrong:disabled{border-color:var(--bad);background:var(--bad)
 
 <section class="panel" id="drop">
   <p>Mỗi dòng một từ, ngăn cách bằng dấu <code> / </code>:<br><code>từ vựng / phiên âm / nghĩa / danh từ số nhiều (nếu có)</code></p>
+  <div class="row hide" id="libRow" style="margin:0 0 10px">
+    <label for="lib">📚 Bài có sẵn</label>
+    <select id="lib"></select>
+    <button class="pri" id="libGo">Học bài này</button>
+  </div>
   <textarea id="txt" placeholder="apple / /ˈæp.əl/ / quả táo / apples&#10;child / /tʃaɪld/ / đứa trẻ / children&#10;study / /ˈstʌd.i/ / học"></textarea>
   <div class="row">
     <label class="btn">📁 Chọn file .txt<input id="file" type="file" accept=".txt,.csv,text/plain" hidden></label>
@@ -459,6 +464,34 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='ArrowUp')mark(true);
   else if(e.key==='ArrowDown')mark(false);
 });
+/* ===== Bài có sẵn: các file .txt nằm cạnh index.html ===== */
+// Dùng khi không hỏi được GitHub (hết lượt, mất mạng API)
+const FALLBACK=['t1.txt'];
+async function listFiles(){
+  try{
+    const owner=location.hostname.split('.')[0];
+    const seg=location.pathname.split('/').filter(x=>x&&!x.endsWith('.html'));
+    if(!location.hostname.endsWith('.github.io'))return FALLBACK;
+    const repo=seg[0]||location.hostname,dir=seg.slice(1).join('/');
+    const r=await fetch('https://api.github.com/repos/'+owner+'/'+repo+'/contents/'+dir);
+    if(!r.ok)return FALLBACK;
+    return (await r.json()).filter(f=>f.type==='file'&&/\.txt$/i.test(f.name)).map(f=>decodeURIComponent(f.name));
+  }catch(e){return FALLBACK}
+}
+listFiles().then(names=>{
+  if(!names.length||location.protocol==='file:')return;
+  names.sort((a,b)=>a.localeCompare(b,'vi',{numeric:true}));
+  names.forEach(n=>$('lib').add(new Option(n.replace(/\.txt$/i,''),n)));
+  $('libRow').classList.remove('hide');
+});
+$('libGo').onclick=async()=>{
+  try{
+    const r=await fetch(encodeURIComponent($('lib').value),{cache:'no-cache'});
+    if(!r.ok)throw 0;
+    $('txt').value=await r.text();start();
+  }catch(e){$('err').textContent='Không tải được file '+$('lib').value}
+};
+
 try{const t=localStorage.getItem('fc_text');if(t)$('txt').value=t}catch(e){}
 </script>
 </body>
